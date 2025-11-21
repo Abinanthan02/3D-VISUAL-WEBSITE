@@ -4,10 +4,6 @@
   Clean, modern, and attractive README for the repo.
 -->
 
-<p align="center">
-  <img alt="3D Visual" src="https://raw.githubusercontent.com/Abinanthan02/3D-VISUAL-WEBSITE/main/docs/logo.png" width="160" />
-</p>
-
 <h1 align="center">3D Data Visualization Dashboard</h1>
 
 <p align="center">
