@@ -1,82 +1,118 @@
-3D Data Visualization Dashboard
-An interactive, real-time 3D data visualization dashboard built with Three.js that transforms tabular data into engaging 3D visual representations.
+#3D Data Visualization Dashboard
 
-https://img.shields.io/badge/3D-Visualization-blue
-https://img.shields.io/badge/Three.js-3D%2520Rendering-green
-https://img.shields.io/badge/Live-Data-orange
+An interactive, real-time 3D data visualization dashboard built using Three.js, transforming standard tabular data into engaging, immersive 3D visual experiences.
 
-✨ Features
-Multiple 3D Visualization Modes
+#✨ Features
+🧩 Multiple 3D Visualization Modes
 
-Table Layout (20×10 grid)
+📊 Table Layout (20×10 grid)
 
-Spherical Distribution
+🌐 Sphere Mode
 
-Double Helix Formation
+🧬 Double Helix Formation
 
-3D Grid (5×4×10)
+🧱 3D Grid (5×4×10)
 
-Animated Wave Pattern
+🌊 Animated Wave Pattern
 
-Real-time Data Updates
+⚡ Real-time Data Updates
 
-Live data streaming simulation
+Live data simulation
 
 Dynamic value changes
 
-Real-time statistics
+Auto-refresh indicators
 
-Automatic refresh indicators
+Real-time statistics panel
 
-Interactive Controls
+🎮 Interactive Controls
 
-Orbit navigation (click & drag)
+Orbit navigation (drag to rotate)
 
-Auto-rotation toggle
+Scroll to zoom
+
+Auto-rotate toggle
 
 Animation play/pause
 
-View reset functionality
+Reset camera view
 
 🚀 Quick Start
-Clone the repository
-
-bash
+1️⃣ Clone the repository
 git clone https://github.com/Abinanthan02/3D-VISUAL-WEBSITE.git
-Open in browser
 
-bash
+2️⃣ Navigate to the project folder
 cd 3D-VISUAL-WEBSITE
-# Open index.html in your browser or use a local server:
+
+3️⃣ Open the project
+
+Run using a local server or open index.html directly.
+
+Using Python server:
 python -m http.server 8000
-🎮 Usage
-Select Visualization Mode: Choose from Table, Sphere, Helix, Grid, or Wave layouts
 
-Interact with Data: Click on any element to view detailed information
 
-Navigate 3D Space: Click and drag to rotate, scroll to zoom
+Open in browser:
 
-Control Animations: Use floating controls to pause/resume animations
+http://localhost:8000
 
-🛠️ Technologies
-Three.js - 3D rendering engine
+🎮 Usage Guide
 
-CSS3 - Modern glass-morphism design
+Choose visualization mode → Table / Sphere / Helix / Grid / Wave
 
-JavaScript ES6+ - Interactive functionality
+Click tiles to view more details
 
-HTML5 - Semantic structure
+Drag on canvas to rotate
 
+Scroll wheel to zoom
+
+Use floating UI to pause or resume animations
+
+Reset camera anytime
+
+🛠️ Technologies Used
+Technology	Purpose
+Three.js	3D rendering engine
+CSS3	Modern UI & animations
+JavaScript (ES6+)	Interactive logic
+HTML5	Base structure
 📊 Data Structure
-Visualizes person data with:
 
-Name, Photo, Age, Country, Interest
+Each 3D tile visualizes:
 
-Net Worth (color-coded: Red < $100K, Orange $100K-$200K, Green > $200K)
+Name
+
+Photo
+
+Age
+
+Country
+
+Interest
+
+Net Worth
+
+🎨 Net Worth Color Codes
+
+🟥 Red → < $100K
+
+🟧 Orange → $100K – $200K
+
+🟩 Green → > $200K
 
 🌟 Live Demo
-View Live Project
 
-Transform your data into engaging 3D visual experiences! ✨
+👉 Add your GitHub Pages / Netlify / Vercel link here
+Live Demo Coming Soon
 
-Built with ❤️ using Three.js
+❤️ Built With
+
+Three.js
+
+TWEEN.js
+
+ES6+ JavaScript
+
+HTML5 / CSS3
+
+Transform your data into stunning 3D visual experiences ✨
