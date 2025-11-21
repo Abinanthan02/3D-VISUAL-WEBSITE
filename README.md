@@ -35,7 +35,7 @@
 ---
 
 ## Demo
-> Live demo coming soon — add your GitHub Pages / Netlify / Vercel URL here.
+> [Live demo (https://chocolate-tansy-64.tiiny.site/) ]
 
 <p align="center">
   <!-- Replace with an actual animated GIF or screenshot `docs/demo.gif` -->
@@ -179,7 +179,6 @@ This project is open source — feel free to reuse under the terms of the [MIT L
 Created by Abinanthan02 — contributions, feedback and demo links are very welcome!
 
 - GitHub: https://github.com/Abinanthan02
-- Email: add-your-email@example.com (optional)
 
 ---
 
