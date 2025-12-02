@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SYNTHWAVE LAB — Neon 3D Hologram Engine</title>
+
+<!-- three.js r128 + controls + CSS3DRenderer -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS3DRenderer.js"></script>
+
+<style>
+  /* RESET */
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body,#container{height:100%;width:100%}
+  body{
+    font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:#020015;
+    overflow:hidden;
+    color:#e7ffff;
+  }
+
+  /* Outer container */
+  #container{position:relative;display:flex;flex-direction:column;height:100vh;width:100vw}
+
+  /* Header */
+  header{
+    display:flex;align-items:center;justify-content:space-between;padding:12px 20px;
+    background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-bottom:1px solid rgba(0,255,220,0.04);
+    z-index:80;backdrop-filter: blur(8px);
+  }
+  .logo-wrap{display:flex;align-items:center;gap:12px}
+  .logo-badge{
+    width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#ff2fa0,#00e6d1);
+    box-shadow:0 12px 36px rgba(0,230,209,0.14), inset 0 -6px 20px rgba(255,255,255,0.06);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+  }
+  .logo-badge img{width:100%;height:100%;object-fit:cover}
+  .logo{
+    display:flex;flex-direction:column;line-height:1;
+  }
+  .logo h1 {
+    margin:0;font-weight:900;font-size:1.2rem;
+    background:linear-gradient(90deg,#ff52d6,#6a6bff,#00ffd1);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .logo p {margin:0;font-size:.72rem;color:rgba(255,255,255,0.55);letter-spacing:0.6px}
+
+  .live-indicator{display:flex;align-items:center;gap:8px;font-weight:700;color:#00ffd1}
+  .pulse{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,#ffffff,#00ffd1);box-shadow:0 0 18px rgba(0,255,209,0.98);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{transform:scale(.9)}50%{transform:scale(1.15)}100%{transform:scale(.9)}}
+
+  /* Stats & controls */
+  .top-row{display:flex;align-items:center;gap:12px;padding:10px 18px;z-index:70;background:transparent}
+  .stats{display:flex;gap:12px;align-items:center}
+  .stat-item{min-width:120px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:10px;border-radius:12px;border:1px solid rgba(0,255,220,0.03);backdrop-filter: blur(6px)}
+  .stat-value{font-weight:800;font-size:1.05rem;background:linear-gradient(90deg,#00ffd1,#6a6bff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .stat-label{font-size:.85rem;opacity:.8;margin-top:6px}
+
+  .controls{display:flex;gap:10px;padding:12px 18px;flex-wrap:wrap;z-index:70}
+  .controls button{padding:10px 14px;border-radius:999px;border:none;background:rgba(255,255,255,0.03);color:#eaffff;cursor:pointer;font-weight:800;letter-spacing:.2px;box-shadow: 0 6px 18px rgba(0,0,0,0.6);transition:all .22s}
+  .controls button:hover{transform:translateY(-4px);background:rgba(0,255,220,0.06)}
+  .controls button.active{background:linear-gradient(90deg,#00ffd1,#6a6bff);color:#001220;box-shadow:0 16px 40px rgba(0,176,255,.16)}
+
+  /* Visualization area */
+  #visualization-container{flex:1;position:relative;overflow:hidden}
+
+  /* CSS3D items (cards) */
+  .element{
+    width:150px;height:170px;border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.04);backdrop-filter: blur(6px);transform-style:preserve-3d;cursor:pointer;
+    box-shadow:0 8px 28px rgba(0,0,0,0.6), 0 0 18px rgba(0,176,255,0.04);
+    transition:transform .18s cubic-bezier(.2,.9,.2,1), box-shadow .18s;
+  }
+  .element:hover{transform:translateY(-8px) rotateX(5deg);box-shadow:0 28px 80px rgba(0,176,255,0.12)}
+  .photo{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,0.06);margin-bottom:8px}
+  .name{font-weight:800;font-size:.92rem}
+  .country{font-size:.85rem;opacity:.9;margin-bottom:8px}
+  .net-worth{padding:6px 10px;border-radius:999px;font-weight:800}
+  .red-bg{background:linear-gradient(90deg, rgba(255,77,110,0.12), rgba(255,110,100,0.06));color:#fff}
+  .orange-bg{background:linear-gradient(90deg, rgba(255,184,80,0.12), rgba(255,150,50,0.06));color:#111}
+  .green-bg{background:linear-gradient(90deg, rgba(0,255,168,0.09), rgba(0,176,255,0.06));color:#001}
+
+  /* Floating UI controls */
+  .floating-controls{position:absolute;left:18px;bottom:18px;display:flex;gap:10px;z-index:78}
+  .floating-btn{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.03);cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,0.6)}
+  .floating-btn:hover{transform:scale(1.05);background:rgba(0,255,220,0.06)}
+
+  /* Info Panel */
+  #info-panel{position:absolute;right:18px;top:18px;width:320px;background:linear-gradient(180deg, rgba(0,0,0,0.6), rgba(0,0,0,0.35));border-radius:12px;padding:12px;border:1px solid rgba(0,255,220,0.04);backdrop-filter: blur(8px);z-index:78;display:none}
+  #info-panel img{width:100%;height:180px;object-fit:cover;border-radius:8px;margin-bottom:10px}
+
+  /* Time + data stream badges */
+  .time-display{position:absolute;left:20px;top:20px;padding:8px 12px;border-radius:22px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.03);z-index:78}
+  .data-stream{position:absolute;right:20px;bottom:20px;padding:8px 12px;border-radius:22px;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.03);z-index:78}
+
+  /* layering of renderers */
+  .gl-canvas{position:absolute;left:0;top:0;z-index:0;pointer-events:none}
+  .css3d{position:absolute;left:0;top:0;z-index:2;pointer-events:auto}
+
+  /* trail canvas */
+  #trail-canvas{position:absolute;left:0;top:0;z-index:76;pointer-events:none}
+
+  /* Cursor ripple */
+  .ripple{position:absolute;width:220px;height:220px;border-radius:50%;pointer-events:none;mix-blend-mode:screen;z-index:77;opacity:.18;background:radial-gradient(circle at center, rgba(255,255,255,0.08), rgba(0,255,220,0.06) 30%, rgba(106,107,255,0.02) 60%, transparent 70%);transform:translate(-50%,-50%);filter:blur(16px)}
+
+  /* small helpers */
+  .logo-input {display:flex;gap:8px;align-items:center}
+  .logo-input input{display:none}
+  .logo-upload-btn{padding:6px 10px;background:rgba(255,255,255,0.03);border-radius:8px;border:1px solid rgba(255,255,255,0.04);cursor:pointer;color:#dff}
+
+  @media(max-width:900px){ .element{width:130px;height:150px} .controls{padding:10px} .stats{display:none} #info-panel{display:none} }
+</style>
+</head>
+<body>
+<div id="container">
+
+  <header>
+    <div class="logo-wrap">
+      <div class="logo-badge" id="logo-badge"><img id="site-logo" src="" alt="" style="display:none"></div>
+      <div class="logo">
+        <h1>SYNTHWAVE LAB</h1>
+        <p>Neon 3D • Hologram • Liquid Visual Engine</p>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:14px">
+      <div class="live-indicator"><div class="pulse"></div><div>LIVE</div></div>
+      <div class="logo-input">
+        <label class="logo-upload-btn" title="Upload your logo">
+          Upload logo
+          <input id="logo-file" type="file" accept="image/*">
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <div class="top-row">
+    <div class="stats">
+      <div class="stat-item"><div class="stat-value" id="total-people">0</div><div class="stat-label">Total People</div></div>
+      <div class="stat-item"><div class="stat-value" id="avg-net-worth">$0</div><div class="stat-label">Avg Net Worth</div></div>
+      <div class="stat-item"><div class="stat-value" id="total-worth">$0</div><div class="stat-label">Total Net Worth</div></div>
+      <div class="stat-item"><div class="stat-value" id="last-update">—</div><div class="stat-label">Last Update</div></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="table-btn" class="active">Table</button>
+    <button id="sphere-btn">Sphere</button>
+    <button id="helix-btn">Helix</button>
+    <button id="grid-btn">Grid</button>
+    <button id="wave-btn">Wave</button>
+    <button id="pyramid-btn">Pyramid</button>
+    <button id="randomize-btn">Randomize</button>
+  </div>
+
+  <div id="visualization-container">
+    <canvas id="trail-canvas"></canvas>
+    <div id="visualization-inner"></div>
+
+    <div class="time-display" id="current-time">Loading...</div>
+    <div class="data-stream" id="data-stream">Data Stream: —</div>
+
+    <div class="floating-controls">
+      <div class="floating-btn" id="reset-view" title="Reset View">↺</div>
+      <div class="floating-btn" id="auto-rotate" title="Auto Rotate">⟳</div>
+      <div class="floating-btn" id="toggle-animation" title="Toggle Animation">⏸️</div>
+    </div>
+
+    <div id="info-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h3 style="margin:0;font-size:1rem">Person</h3>
+        <button class="close-btn" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">&times;</button>
+      </div>
+      <img id="info-photo" src="">
+      <div style="font-weight:800;font-size:1.02rem;margin:6px 0" id="info-name">Name</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div>Age: <strong id="info-age">—</strong></div>
+        <div>Country: <strong id="info-country">—</strong></div>
+        <div>Interest: <strong id="info-interest">—</strong></div>
+        <div>Net Worth: <strong id="info-net-worth">—</strong></div>
+      </div>
+    </div>
+
+    <!-- cursor ripple indicator -->
+    <div id="cursor-ripple" class="ripple" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+/* ======================================================
+   SYNTHWAVE LAB — Single-file improved version
+   - Pyramid (tetrahedron) layout added
+   - Neon shader background, cursor interaction & trail
+   - Logo upload support (drop a file and it will show)
+   - Cursor interactive particles + CSS3D cards
+   ====================================================== */
+
+/* ---------- Sample Data ---------- */
+const sampleData = [
+  { name: "Lee Siew Suan", photo: "https://static.kasatria.com/pivot-img/photo/019.jpg", age: 25, country: "CN", interest: "Writing", netWorth: 251260.80 },
+  { name: "New Yee Chian", photo: "https://static.kasatria.com/pivot-img/photo/020.jpg", age: 23, country: "CN", interest: "Cooking", netWorth: 60393.60 },
+  { name: "Wong Thiam Fook", photo: "https://static.kasatria.com/pivot-img/photo/021.jpg", age: 30, country: "CN", interest: "Traveling", netWorth: 212140.80 },
+  { name: "Norsuzilawati Mohd Noor", photo: "https://static.kasatria.com/pivot-img/photo/022.jpg", age: 30, country: "MY", interest: "Painting", netWorth: 208228.80 },
+  { name: "Norzainah Omar", photo: "https://static.kasatria.com/pivot-img/photo/023.jpg", age: 30, country: "MY", interest: "Hiking", netWorth: 106555.20 },
+  { name: "Meghandran Nathy", photo: "https://static.kasatria.com/pivot-img/photo/024.jpg", age: 31, country: "IN", interest: "Cooking", netWorth: 139080.00 },
+  { name: "Joyshree Goswami", photo: "https://static.kasatria.com/pivot-img/photo/025.jpg", age: 35, country: "IN", interest: "Painting", netWorth: 192278.40 },
+  { name: "Geetha Maniam", photo: "https://static.kasatria.com/pivot-img/photo/026.jpg", age: 27, country: "IN", interest: "Cooking", netWorth: 90864.00 },
+  { name: "Abdul Rahim Osman", photo: "https://static.kasatria.com/pivot-img/photo/027.jpg", age: 30, country: "MY", interest: "Cooking", netWorth: 141859.20 },
+  { name: "Prem Anand Raj", photo: "https://static.kasatria.com/pivot-img/photo/028.jpg", age: 44, country: "IN", interest: "Gardening", netWorth: 196113.60 }
+];
+
+/* ---------- Globals ---------- */
+let camera, cssScene, cssRenderer, cssControls;
+let glScene, glRenderer;
+let particleSystem, particlesGeo;
+let tetraMesh;
+let objects = []; // CSS3D objects array
+let data = [];
+let isAnimating = true;
+let autoRotate = false;
+let currentMode = 'table';
+let lastUpdateTime = Date.now();
+
+/* Cursor & trail */
+const cursor = { x: 0, y: 0, nx: 0, ny: 0, px: 0, py: 0, moving: false };
+const trailCanvas = document.getElementById('trail-canvas');
+const trailCtx = trailCanvas.getContext('2d');
+let trailParticles = [];
+const MAX_PARTICLES = 1200;
+const PARTICLE_RESPONSIVENESS = 0.18;
+
+/* ---------- Init ---------- */
+function init() {
+  data = generateExtendedData(150);
+  updateStats();
+  updateTime();
+
+  setupRenderers();
+  createNeonTetrahedron();
+  createParticleSystem();
+  createTable(); // initial
+  animate();
+  startLiveUpdates();
+  setupUI();
+  setupCursor();
+  setupLogoUploader();
+  onResize();
+  window.addEventListener('resize', onResize);
+}
+
+/* ---------- Data helpers ---------- */
+function generateExtendedData(count) {
+  const extendedData = [...sampleData];
+  const countries = ['CN','MY','IN','US','UK','JP','KR','SG'];
+  const interests = ['Writing','Cooking','Traveling','Painting','Gardening','Hiking','Photography','Music'];
+  for (let i = sampleData.length; i < count; i++) {
+    extendedData.push({
+      name: `Person ${i+1}`,
+      photo: `https://via.placeholder.com/64/2c5364/ffffff?text=P${i+1}`,
+      age: Math.floor(Math.random()*50)+18,
+      country: countries[Math.floor(Math.random()*countries.length)],
+      interest: interests[Math.floor(Math.random()*interests.length)],
+      netWorth: Math.random()*400000
+    });
+  }
+  return extendedData;
+}
+
+function updateStats() {
+  const totalPeople = data.length;
+  const totalNetWorth = data.reduce((s,p) => s + p.netWorth, 0);
+  const avgNetWorth = totalNetWorth / totalPeople;
+  document.getElementById('total-people').textContent = totalPeople;
+  document.getElementById('avg-net-worth').textContent = '$' + Math.round(avgNetWorth).toLocaleString();
+  document.getElementById('total-worth').textContent = '$' + Math.round(totalNetWorth/1000) + 'K';
+}
+function updateTime() {
+  const now = new Date();
+  document.getElementById('current-time').textContent = now.toLocaleTimeString() + ' | ' + now.toLocaleDateString();
+}
+
+/* ---------- Live updates ---------- */
+function startLiveUpdates() {
+  setInterval(()=> {
+    updateRandomData();
+    updateStats();
+    updateTime();
+    const now = Date.now();
+    const secondsAgo = Math.floor((now - lastUpdateTime)/1000);
+    document.getElementById('last-update').textContent = secondsAgo < 10 ? 'Just now' : `${secondsAgo}s ago`;
+    lastUpdateTime = now;
+    document.getElementById('data-stream').textContent = `Data Stream: ${Math.floor(Math.random()*900)} records/s`;
+  }, 3500);
+}
+function updateRandomData() {
+  const updateCount = Math.floor(Math.random()*6)+1;
+  for (let i=0;i<updateCount;i++){
+    const idx = Math.floor(Math.random()*data.length);
+    const change = (Math.random()-0.5)*20000;
+    data[idx].netWorth = Math.max(0, data[idx].netWorth + change);
+    // update visible card if present
+    if (objects[idx] && objects[idx].element) {
+      const el = objects[idx].element;
+      const netWorthEl = el.querySelector('.net-worth');
+      if (netWorthEl){
+        let bg = 'red-bg';
+        if (data[idx].netWorth > 200000) bg = 'green-bg';
+        else if (data[idx].netWorth > 100000) bg = 'orange-bg';
+        netWorthEl.className = `net-worth ${bg}`;
+        netWorthEl.textContent = `$${Math.round(data[idx].netWorth).toLocaleString()}`;
+      }
+    }
+  }
+}
+
+/* ---------- Renderers & Scene ---------- */
+function setupRenderers(){
+  const container = document.getElementById('visualization-container');
+
+  // Camera
+  camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 1, 10000);
+  camera.position.set(0,0,3000);
+
+  // CSS3D
+  cssScene = new THREE.Scene();
+  cssRenderer = new THREE.CSS3DRenderer();
+  cssRenderer.domElement.classList.add('css3d');
+  cssRenderer.setSize(window.innerWidth, window.innerHeight);
+  container.appendChild(cssRenderer.domElement);
+
+  // WebGL
+  glScene = new THREE.Scene();
+  glRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  glRenderer.setPixelRatio(window.devicePixelRatio);
+  glRenderer.setSize(window.innerWidth, window.innerHeight);
+  glRenderer.domElement.classList.add('gl-canvas');
+  container.insertBefore(glRenderer.domElement, cssRenderer.domElement);
+
+  // Controls
+  cssControls = new THREE.OrbitControls(camera, cssRenderer.domElement);
+  cssControls.enableDamping = true;
+  cssControls.dampingFactor = 0.06;
+  cssControls.minDistance = 500;
+  cssControls.maxDistance = 7000;
+
+  // Lights
+  const ambient = new THREE.AmbientLight(0x66fff0, 0.6);
+  glScene.add(ambient);
+  const pLight = new THREE.PointLight(0x00ffd1, 1.2, 5000);
+  pLight.position.set(0,0,2000);
+  glScene.add(pLight);
+
+  // shader plane
+  const planeGeo = new THREE.PlaneBufferGeometry(2,2);
+  const planeMat = new THREE.ShaderMaterial({
+    uniforms: {
+      u_time: { value: 0.0 },
+      u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+      u_mouse: { value: new THREE.Vector2(-1000,-1000) }
+    },
+    vertexShader: `
+      void main(){ gl_Position = vec4(position, 1.0); }
+    `,
+    fragmentShader: `
+      precision highp float;
+      uniform float u_time;
+      uniform vec2 u_resolution;
+      uniform vec2 u_mouse;
+
+      float rand(vec2 co){ return fract(sin(dot(co.xy, vec2(12.9898,78.233))) * 43758.5453); }
+      float noise(vec2 p){
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        float a = rand(i);
+        float b = rand(i + vec2(1.0,0.0));
+        float c = rand(i + vec2(0.0,1.0));
+        float d = rand(i + vec2(1.0,1.0));
+        vec2 u = f*f*(3.0-2.0*f);
+        return mix(a,b,u.x) + (c-a)*u.y*(1.0-u.x) + (d-b)*u.x*u.y;
+      }
+      void main(){
+        vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+        vec2 p = uv * 3.0;
+        float t = u_time * 0.2;
+        float n = noise(p + vec2(t*0.4, t*0.2));
+        float x = sin((p.x + n*1.5 + t)) * 0.5 + 0.5;
+        float y = cos((p.y*0.7 + n + t*0.6)) * 0.5 + 0.5;
+        vec2 m = u_mouse / u_resolution;
+        float d = distance(uv, m);
+        float cursorInfluence = exp(-d*10.0) * 0.9;
+        vec3 col1 = mix(vec3(0.03,0.0,0.06), vec3(0.32,0.05,0.44), x);
+        vec3 col2 = mix(vec3(0.02,0.05,0.08), vec3(0.0,0.8,0.6), y);
+        vec3 final = mix(col1, col2, 0.5 + n*0.2);
+        final += vec3(0.0,0.8,0.6) * cursorInfluence * 1.0;
+        final *= 0.9 + (sin(t*1.2)*0.06) + n*0.08;
+        float vig = smoothstep(1.6, 0.35, distance(uv, vec2(0.5)));
+        final *= 0.6 + 0.4*vig;
+        gl_FragColor = vec4(final, 1.0);
+      }
+    `
+  });
+  const quad = new THREE.Mesh(planeGeo, planeMat);
+  quad.frustumCulled = false;
+  glScene.add(quad);
+  glScene.userData.shaderQuad = quad;
+}
+
+/* ---------- Neon tetrahedron (pyramid) ---------- */
+function createNeonTetrahedron(){
+  const geom = new THREE.TetrahedronGeometry(900, 0);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x00e6d1,
+    emissive: 0x0055ff,
+    emissiveIntensity: 0.8,
+    transparent: true,
+    opacity: 0.12,
+    roughness: 0.2,
+    metalness: 0.7
+  });
+  tetraMesh = new THREE.Mesh(geom, mat);
+  const wireGeo = new THREE.EdgesGeometry(geom);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x00ffd1, linewidth: 2, transparent: true, opacity: 0.95 });
+  const wire = new THREE.LineSegments(wireGeo, lineMat);
+  tetraMesh.add(wire);
+  tetraMesh.visible = false;
+  glScene.add(tetraMesh);
+}
+
+/* ---------- Particle System ---------- */
+function createParticleSystem(){
+  const count = Math.min(MAX_PARTICLES, Math.max(300, Math.floor(data.length * 3)));
+  particlesGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  for (let i=0;i<count;i++){
+    const x = (Math.random()-0.5) * 4000;
+    const y = (Math.random()-0.5) * 1800;
+    const z = (Math.random()-0.5) * 2000;
+    positions[i*3] = x; positions[i*3+1] = y; positions[i*3+2] = z;
+  }
+  particlesGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({ size: 10, color: 0x00ffd1, transparent:true, opacity:0.9, depthWrite:false });
+  particleSystem = new THREE.Points(particlesGeo, mat);
+  glScene.add(particleSystem);
+}
+
+/* ---------- CSS element creation ---------- */
+function createElement(person) {
+  const element = document.createElement('div');
+  element.className = 'element';
+  let bg = 'red-bg';
+  if (person.netWorth > 200000) bg = 'green-bg';
+  else if (person.netWorth > 100000) bg = 'orange-bg';
+
+  element.innerHTML = `
+    <img src="${person.photo}" class="photo" onerror="this.src='https://via.placeholder.com/64/2c5364/ffffff?text=No'">
+    <div class="name">${person.name}</div>
+    <div class="country">${person.country}</div>
+    <div class="net-worth ${bg}">$${Math.round(person.netWorth).toLocaleString()}</div>
+  `;
+
+  // interactive tilt
+  element.addEventListener('mousemove', (ev) => {
+    const rect = element.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+    const dx = (ev.clientX - cx) / rect.width;
+    const dy = (ev.clientY - cy) / rect.height;
+    const rx = dy * 8;
+    const ry = dx * -12;
+    element.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(10px)`;
+  });
+  element.addEventListener('mouseleave', () => { element.style.transform = ''; });
+  element.addEventListener('click', () => showPersonDetails(person));
+  return element;
+}
+function showPersonDetails(person){
+  document.getElementById('info-photo').src = person.photo;
+  document.getElementById('info-name').textContent = person.name;
+  document.getElementById('info-age').textContent = person.age;
+  document.getElementById('info-country').textContent = person.country;
+  document.getElementById('info-interest').textContent = person.interest;
+  document.getElementById('info-net-worth').textContent = `$${Math.round(person.netWorth).toLocaleString()}`;
+  document.getElementById('info-panel').style.display = 'block';
+}
+
+/* ---------- Clear objects ---------- */
+function clearObjects(){
+  for (let i=0;i<objects.length;i++){
+    try { cssScene.remove(objects[i]); } catch(e) {}
+  }
+  objects = [];
+}
+
+/* ---------- Layouts ---------- */
+function createTable(){
+  clearObjects();
+  tetraMesh.visible = false;
+  currentMode = 'table';
+  const tableW = 20, tableH = 10, spacing = 150;
+  for (let i=0;i<data.length;i++){
+    const p = data[i];
+    const el = createElement(p);
+    const obj = new THREE.CSS3DObject(el);
+
+    const row = Math.floor(i / tableW);
+    const col = i % tableW;
+    obj.position.x = (col - tableW/2) * spacing + spacing/2;
+    obj.position.y = (tableH/2 - row) * spacing - spacing/2;
+    obj.position.z = 0;
+
+    obj.userData.originalY = obj.position.y;
+    obj.userData.offset = Math.random()*Math.PI*2;
+
+    cssScene.add(obj);
+    objects.push(obj);
+  }
+  camera.position.set(0,0,3000);
+  cssControls.update();
+}
+
+function createSphere(){
+  clearObjects();
+  tetraMesh.visible = false;
+  currentMode = 'sphere';
+  const radius = 1500;
+  for (let i=0;i<data.length;i++){
+    const p = data[i];
+    const el = createElement(p);
+    const obj = new THREE.CSS3DObject(el);
+
+    const phi = Math.acos(-1 + (2*i)/data.length);
+    const theta = Math.sqrt(data.length*Math.PI) * phi;
+
+    obj.position.x = radius * Math.cos(theta) * Math.sin(phi);
+    obj.position.y = radius * Math.sin(theta) * Math.sin(phi);
+    obj.position.z = radius * Math.cos(phi);
+    obj.lookAt(camera.position);
+
+    obj.userData.originalPos = obj.position.clone();
+    obj.userData.offset = Math.random()*Math.PI*2;
+
+    cssScene.add(obj);
+    objects.push(obj);
+  }
+  camera.position.set(0,0,3000);
+  cssControls.update();
+}
+
+function createHelix(){
+  clearObjects();
+  tetraMesh.visible = false;
+  currentMode = 'helix';
+  const radius = 1200, height = 3000;
+  for (let i=0;i<data.length;i++){
+    const p = data[i];
+    const el = createElement(p);
+    const obj = new THREE.CSS3DObject(el);
+
+    const helixIndex = i % 2;
+    const theta = i * 0.3;
+    const y = -height/2 + (i / data.length) * height;
+
+    obj.position.x = radius * Math.cos(theta + helixIndex * Math.PI);
+    obj.position.y = y;
+    obj.position.z = radius * Math.sin(theta + helixIndex * Math.PI);
+    obj.lookAt(camera.position);
+
+    obj.userData.originalY = obj.position.y;
+    obj.userData.offset = Math.random()*Math.PI*2;
+
+    cssScene.add(obj);
+    objects.push(obj);
+  }
+  camera.position.set(0,0,3000);
+  cssControls.update();
+}
+
+function createGrid(){
+  clearObjects();
+  tetraMesh.visible = false;
+  currentMode = 'grid';
+  const gridX = 5, gridY = 4, gridZ = 10, spacing = 200;
+  for (let i=0;i<data.length;i++){
+    const p = data[i];
+    const el = createElement(p);
+    const obj = new THREE.CSS3DObject(el);
+
+    const x = i % gridX;
+    const y = Math.floor((i % (gridX*gridY))/gridX);
+    const z = Math.floor(i / (gridX*gridY));
+
+    obj.position.x = (x - gridX/2) * spacing + spacing/2;
+    obj.position.y = (gridY/2 - y) * spacing - spacing/2;
+    obj.position.z = (z - gridZ/2) * spacing;
+
+    obj.userData.originalY = obj.position.y;
+    obj.userData.offset = Math.random()*Math.PI*2;
+
+    cssScene.add(obj);
+    objects.push(obj);
+  }
+  camera.position.set(0,0,3000);
+  cssControls.update();
+}
+
+function createWave(){
+  clearObjects();
+  tetraMesh.visible = false;
+  currentMode = 'wave';
+  const width = 2000, height = 1000, cols = 15;
+  const spacingX = width / cols;
+  const spacingY = height / Math.ceil(data.length / cols);
+  for (let i=0;i<data.length;i++){
+    const p = data[i];
+    const el = createElement(p);
+    const obj = new THREE.CSS3DObject(el);
+
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+
+    obj.position.x = (col - cols/2) * spacingX + spacingX/2;
+    obj.position.y = (height/2 - row * spacingY) - spacingY/2;
+    obj.position.z = 0;
+
+    obj.userData.originalY = obj.position.y;
+    obj.userData.offset = Math.random()*Math.PI*2;
+    obj.userData.col = col;
+    obj.userData.row = row;
+
+    cssScene.add(obj);
+    objects.push(obj);
+  }
+  camera.position.set(0,0,3000);
+  cssControls.update();
+}
+
+/* ---------- Pyramid (tetrahedron) layout ---------- */
+function createPyramid(){
+  clearObjects();
+  currentMode = 'pyramid';
+  tetraMesh.visible = true;
+
+  const scale = 900;
+  // tetra vertices (symmetric)
+  const vA = new THREE.Vector3(1,1,1).multiplyScalar(scale);
+  const vB = new THREE.Vector3(1,-1,-1).multiplyScalar(scale);
+  const vC = new THREE.Vector3(-1,1,-1).multiplyScalar(scale);
+  const vD = new THREE.Vector3(-1,-1,1).multiplyScalar(scale);
+  const faces = [[vA,vB,vC],[vA,vB,vD],[vA,vC,vD],[vB,vC,vD]];
+
+  for (let i=0;i<data.length;i++){
+    const person = data[i];
+    const el = createElement(person);
+    const obj = new THREE.CSS3DObject(el);
+
+    const faceIndex = i % 4;
+    const face = faces[faceIndex];
+    const v1 = face[0], v2 = face[1], v3 = face[2];
+
+    const indexInFace = Math.floor(i/4);
+
+    // barycentric-like mapping across face with jitter
+    let u = ((indexInFace * 37) % 100) / 100;
+    let v = ((indexInFace * 73) % 100) / 100;
+    if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const jitterScale = 0.08;
+    u += ( ((indexInFace * 97) % 100) / 100 - 0.5 ) * jitterScale;
+    v += ( ((indexInFace * 53) % 100) / 100 - 0.5 ) * jitterScale;
+    u = Math.max(0, u); v = Math.max(0, v); if (u+v > 0.98) { const s = (u+v)/0.98; u/=s; v/=s; }
+
+    const p = new THREE.Vector3();
+    p.copy(v1).multiplyScalar(u).addScaledVector(v2, v).addScaledVector(v3, (1 - u - v));
+
+    // push slightly off face along normal so cards don't overlap
+    const centroid = new THREE.Vector3().addVectors(v1,v2).add(v3).multiplyScalar(1/3);
+    const normal = new THREE.Vector3().subVectors(centroid, new THREE.Vector3(0,0,0)).normalize();
+    p.addScaledVector(normal, 40 + (indexInFace % 4) * 3);
+
+    obj.position.copy(p);
+    obj.lookAt(camera.position);
+    obj.userData.originalPos = obj.position.clone();
+    obj.userData.offset = Math.random()*Math.PI*2;
+
+    cssScene.add(obj);
+    objects.push(obj);
+  }
+
+  camera.position.set(0,150,2400);
+  cssControls.update();
+}
+
+/* ---------- Randomize ---------- */
+function randomizeVisualization(){
+  data.forEach(p => p.netWorth = Math.random() * 400000);
+  if (currentMode === 'table') createTable();
+  else if (currentMode === 'sphere') createSphere();
+  else if (currentMode === 'helix') createHelix();
+  else if (currentMode === 'grid') createGrid();
+  else if (currentMode === 'wave') createWave();
+  else if (currentMode === 'pyramid') createPyramid();
+  updateStats();
+}
+
+/* ---------- Animate ---------- */
+function animate(){
+  requestAnimationFrame(animate);
+
+  const t = performance.now() * 0.001;
+
+  // update shader
+  if (glScene.userData.shaderQuad) glScene.userData.shaderQuad.material.uniforms.u_time.value = t;
+
+  // particle subtle float + reaction to cursor
+  if (particleSystem && particlesGeo){
+    const pos = particlesGeo.attributes.position.array;
+    for (let i=0;i<pos.length/3;i++){
+      const ix = i*3;
+      pos[ix+1] += Math.sin(t*0.2 + i)*0.02;
+      const targetX = cursor.nx * 2000;
+      const targetY = cursor.ny * 1200;
+      const dx = targetX - pos[ix];
+      const dy = targetY - pos[ix+1];
+      const dist2 = dx*dx + dy*dy + 0.0001;
+      const force = Math.min(2000/(dist2), 0.5) * PARTICLE_RESPONSIVENESS;
+      pos[ix] += dx * force * 0.02;
+      pos[ix+1] += dy * force * 0.02;
+    }
+    particlesGeo.attributes.position.needsUpdate = true;
+    if (particleSystem) particleSystem.rotation.y += 0.0009 * (autoRotate ? 1.6 : 0.6);
+  }
+
+  // CSS3D objects animation
+  objects.forEach((object) => {
+    if (currentMode === 'wave') {
+      const time = Date.now()*0.001;
+      const waveHeight = 50;
+      object.position.y = object.userData.originalY + Math.sin(time*2 + (object.userData.col||0)*0.5) * waveHeight;
+    } else if (currentMode === 'sphere') {
+      const scale = 1 + Math.sin(Date.now()*0.002 + object.userData.offset) * 0.12;
+      object.scale.set(scale, scale, scale);
+    } else if (currentMode === 'helix') {
+      if (object.userData.originalY) object.position.y = object.userData.originalY + Math.sin(Date.now()*0.002 + object.userData.offset)*20;
+    } else if (currentMode === 'table') {
+      if (object.userData.originalY) object.position.y = object.userData.originalY + Math.sin(Date.now()*0.001 + object.userData.offset)*6;
+    } else if (currentMode === 'pyramid') {
+      if (object.userData.originalPos) {
+        const wobble = Math.sin(Date.now()*0.002 + object.userData.offset) * 6;
+        object.position.x = object.userData.originalPos.x + Math.cos(object.userData.offset) * wobble;
+        object.position.y = object.userData.originalPos.y + Math.sin(object.userData.offset) * wobble;
+      }
+    }
+  });
+
+  // update shader mouse uniform (note inverted y)
+  if (glScene.userData.shaderQuad) {
+    glScene.userData.shaderQuad.material.uniforms.u_mouse.value.set(cursor.px, window.innerHeight - cursor.py);
+    glScene.userData.shaderQuad.material.uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
+  }
+
+  // rotate tetra if visible
+  if (tetraMesh && tetraMesh.visible) tetraMesh.rotation.y += 0.005 * (autoRotate ? 1.8 : 0.4);
+
+  // update css controls and render
+  cssControls.update();
+  glRenderer.render(glScene, camera);
+  cssRenderer.render(cssScene, camera);
+
+  // draw trail
+  drawTrail();
+}
+
+/* ---------- Trail ---------- */
+function spawnTrailParticle(x,y, strength=1){
+  if (trailParticles.length > 180) trailParticles.shift();
+  trailParticles.push({x,y,life:1,str:strength, vx:(Math.random()-0.5)*6, vy:(Math.random()-0.5)*6});
+}
+function drawTrail(){
+  const ctx = trailCtx;
+  const w = trailCanvas.width, h = trailCanvas.height;
+  ctx.clearRect(0,0,w,h);
+  // fade background for trailing effect
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillRect(0,0,w,h);
+  for (let i=trailParticles.length-1;i>=0;i--){
+    const p = trailParticles[i];
+    const size = 26 * p.str;
+    const grd = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,size*2);
+    grd.addColorStop(0, 'rgba(0,255,220,' + (0.6*p.life) + ')');
+    grd.addColorStop(0.45, 'rgba(106,107,255,' + (0.28*p.life) + ')');
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,size*p.life,0,Math.PI*2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= 0.98; p.vy *= 0.98;
+    p.life -= 0.02;
+    if (p.life <= 0) trailParticles.splice(i,1);
+  }
+}
+
+/* ---------- Cursor interactions ---------- */
+function setupCursor(){
+  const container = document.getElementById('visualization-container');
+  container.addEventListener('mousemove', (e) => {
+    const rect = container.getBoundingClientRect();
+    cursor.x = e.clientX - rect.left;
+    cursor.y = e.clientY - rect.top;
+    cursor.px = cursor.x;
+    cursor.py = cursor.y;
+    cursor.nx = (cursor.x / rect.width - 0.5) * 2;
+    cursor.ny = (cursor.y / rect.height - 0.5) * -2;
+    cursor.moving = true;
+
+    if (Math.random() > 0.5) spawnTrailParticle(cursor.x, cursor.y, 0.9 + Math.random()*0.6);
+
+    // ripple
+    const ripple = document.getElementById('cursor-ripple');
+    ripple.style.left = cursor.x + 'px';
+    ripple.style.top = cursor.y + 'px';
+    ripple.style.display = 'block';
+    ripple.style.transform = 'translate(-50%,-50%) scale(1.0)';
+    ripple.style.opacity = 0.18;
+    clearTimeout(ripple._timeout);
+    ripple._timeout = setTimeout(()=>{ ripple.style.display = 'none'; }, 140);
+
+    // smoothing
+    cursor.px += ((cursor.x) - cursor.px) * 0.15;
+    cursor.py += ((cursor.y) - cursor.py) * 0.15;
+    cursor.nx = (cursor.px / window.innerWidth - 0.5) * 2;
+    cursor.ny = (cursor.py / window.innerHeight - 0.5) * -2;
+  });
+
+  container.addEventListener('mouseleave', () => { cursor.moving = false; });
+}
+
+/* ---------- UI Wiring ---------- */
+function setupUI(){
+  document.getElementById('table-btn').addEventListener('click', ()=>{ setActiveButton('table-btn'); createTable(); });
+  document.getElementById('sphere-btn').addEventListener('click', ()=>{ setActiveButton('sphere-btn'); createSphere(); });
+  document.getElementById('helix-btn').addEventListener('click', ()=>{ setActiveButton('helix-btn'); createHelix(); });
+  document.getElementById('grid-btn').addEventListener('click', ()=>{ setActiveButton('grid-btn'); createGrid(); });
+  document.getElementById('wave-btn').addEventListener('click', ()=>{ setActiveButton('wave-btn'); createWave(); });
+  document.getElementById('pyramid-btn').addEventListener('click', ()=>{ setActiveButton('pyramid-btn'); createPyramid(); });
+  document.getElementById('randomize-btn').addEventListener('click', ()=> randomizeVisualization() );
+
+  document.querySelector('.close-btn').addEventListener('click', ()=> document.getElementById('info-panel').style.display = 'none');
+
+  document.getElementById('reset-view').addEventListener('click', ()=> cssControls.reset());
+  document.getElementById('auto-rotate').addEventListener('click', function(){
+    autoRotate = !autoRotate;
+    this.style.background = autoRotate ? 'rgba(0,255,220,0.08)' : 'rgba(0,0,0,0.45)';
+  });
+  document.getElementById('toggle-animation').addEventListener('click', function(){
+    isAnimating = !isAnimating;
+    this.textContent = isAnimating ? '⏸️' : '▶️';
+  });
+
+  document.getElementById('visualization-container').addEventListener('click', (e) => {
+    spawnTrailParticle(cursor.x, cursor.y, 1.8);
+  });
+
+  document.getElementById('total-people').textContent = data.length;
+}
+
+function setActiveButton(activeId){
+  const btns = document.querySelectorAll('.controls button');
+  btns.forEach(b => b.classList.remove('active'));
+  const el = document.getElementById(activeId);
+  if (el) el.classList.add('active');
+}
+
+/* ---------- Logo uploader (client-side) ---------- */
+function setupLogoUploader(){
+  const input = document.getElementById('logo-file');
+  const img = document.getElementById('site-logo');
+  const badge = document.getElementById('logo-badge');
+  input.addEventListener('change', (ev)=>{
+    const f = ev.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      img.src = e.target.result;
+      img.style.display = 'block';
+      badge.style.background = 'transparent';
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+/* ---------- Resize ---------- */
+function onResize(){
+  const dpr = window.devicePixelRatio || 1;
+  const container = document.getElementById('visualization-container');
+  trailCanvas.width = Math.round(container.clientWidth * dpr);
+  trailCanvas.height = Math.round(container.clientHeight * dpr);
+  trailCanvas.style.width = container.clientWidth + 'px';
+  trailCanvas.style.height = container.clientHeight + 'px';
+  trailCtx.setTransform(dpr,0,0,dpr,0,0);
+  cssRenderer.setSize(window.innerWidth, window.innerHeight);
+  glRenderer.setSize(window.innerWidth, window.innerHeight);
+  if (glScene.userData.shaderQuad) glScene.userData.shaderQuad.material.uniforms.u_resolution.value.set(window.innerWidth, window.innerHeight);
+}
+
+/* ---------- Start ---------- */
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
